@@ -189,6 +189,9 @@ def main():
         train_data.regenerate_pairs()
         train_EER, train_EER_threshold = train_metrics.get_threshold()
         train_loss = train_metrics.avg_loss
+        t_tar_1, t_tar_1_threshold = train_metrics.get_tar_at_far(0.01)
+        t_tar_01, t_tar_01_threshold = train_metrics.get_tar_at_far(0.001)
+        t_tar_001, t_tar_001_threshold = train_metrics.get_tar_at_far(0.0001)
         scheduler.step()
         print()
         
@@ -201,6 +204,9 @@ def main():
                                device=device)
         val_EER, val_EER_threshold = val_metrics.get_threshold()
         val_loss = val_metrics.avg_loss
+        v_tar_1, v_tar_1_threshold = train_metrics.get_tar_at_far(0.01)
+        v_tar_01, v_tar_01_threshold = train_metrics.get_tar_at_far(0.001)
+        v_tar_001, v_tar_001_threshold = train_metrics.get_tar_at_far(0.0001)
         print()
 
         if save_checkpoint == True:
@@ -237,6 +243,15 @@ def main():
                            train_prec=train_metrics.Precision_score,
                            train_rec=train_metrics.Recall_score,
                            train_f1=train_metrics.F1_score,
+                           train_FAR=train_metrics.FAR,
+                           train_FRR= train_metrics.FRR,
+                           train_TAR= train_metrics.TAR,
+                           t_tar_1= t_tar_1,
+                           t_tar_1_threshold= t_tar_1_threshold,
+                           t_tar_01= t_tar_01,
+                           t_tar_01_threshold= t_tar_01_threshold,
+                           t_tar_001= t_tar_001,
+                           t_tar_001_threshold= t_tar_001_threshold,
                            val_loss=val_loss,
                            val_EER=val_EER,
                            val_EER_threshold=val_EER_threshold,
@@ -245,6 +260,15 @@ def main():
                            val_prec=val_metrics.Precision_score,
                            val_rec=val_metrics.Recall_score,
                            val_f1=val_metrics.F1_score,
+                           val_FAR=val_metrics.FAR,
+                           val_FRR= val_metrics.FRR,
+                           val_TAR= val_metrics.TAR,
+                           v_tar_1= v_tar_1,
+                           v_tar_1_threshold= v_tar_1_threshold,
+                           v_tar_01= v_tar_01,
+                           v_tar_01_threshold= v_tar_01_threshold,
+                           v_tar_001= v_tar_001,
+                           v_tar_001_threshold= v_tar_001_threshold,
                            path=metrics_path
                         )
         if epochs_no_improve >= patience and early_stopping == True:

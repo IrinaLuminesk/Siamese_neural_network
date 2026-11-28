@@ -12,9 +12,10 @@ from sklearn.metrics import roc_auc_score, accuracy_score, recall_score, f1_scor
 import numpy as np
 
 class MetricCal():
-    def __init__(self, device, pair_type) -> None:
+    def __init__(self, device, pair_type, threshold=None) -> None:
         self.device = device
         self.pair_type = pair_type
+        self.threshold = threshold
         self.reset()
     def reset(self):
         self.y_true = []
@@ -43,10 +44,14 @@ class MetricCal():
 
         self.eer_threshold = thresholds[eer_index]
 
-        # Generate predictions using EER threshold
-        predictions = (
-            dissimilarity >= self.eer_threshold
-        ).astype(int)
+        if self.threshold != None:
+            predictions = (
+                dissimilarity >= self.threshold
+            ).astype(int)
+        else:
+            predictions = (
+                dissimilarity >= self.eer_threshold
+            ).astype(int)
 
         self.y_preds = predictions.tolist()
 
@@ -107,4 +112,82 @@ class MetricCal():
         """Accuracy score over all accumulated batches."""
         return f1_score(y_pred=self.y_preds, y_true=self.y_true, average="macro")
     
+    
+    @property
+    def FAR(self):
+        """False Acceptance Rate."""
+        y_true = np.asarray(self.y_true)
+        y_pred = np.asarray(self.y_preds)
+
+        negative_pairs = y_true == 1
+
+        if negative_pairs.sum() == 0:
+            return 0.0
+
+        # Negative pairs incorrectly accepted as positive
+        return np.mean(y_pred[negative_pairs] == 0)
+
+
+    @property
+    def FRR(self):
+        """False Rejection Rate."""
+        y_true = np.asarray(self.y_true)
+        y_pred = np.asarray(self.y_preds)
+
+        positive_pairs = y_true == 0
+
+        if positive_pairs.sum() == 0:
+            return 0.0
+
+        # Positive pairs incorrectly rejected as negative
+        return np.mean(y_pred[positive_pairs] == 1)
+
+
+    @property
+    def TAR(self):
+        """True Acceptance Rate."""
+        y_true = np.asarray(self.y_true)
+        y_pred = np.asarray(self.y_preds)
+
+        positive_pairs = y_true == 0
+
+        if positive_pairs.sum() == 0:
+            return 0.0
+
+        # Positive pairs correctly accepted
+        return np.mean(y_pred[positive_pairs] == 0)
+
+    
+    # TAR @ FAR = 1%
+    # KQ: 95% (Nếu có 100 người thật xác thực thì hệ thống cho 95 người qua, 5 người không qua được)
+    # (Nếu có 100 người giả xác thực thì hệ thống chỉ cho 1 người qua được)
+
+    # TAR @ FAR = 0.1%
+    # KQ: 85% (Nếu có 100 người thật xác thực thì hệ thống cho 85 người qua, 15 người không qua được)
+    # (Nếu có 1000 người giả xác thực thì hệ thống chỉ cho 1 người qua được)
+    
+    # TAR @ FAR = 0.01%
+    # KQ: 75% (Nếu có 100 người thật xác thực thì hệ thống cho 75 người qua, 25 người không qua được)
+    # (Nếu có 10000 người giả xác thực thì hệ thống chỉ cho 1 người qua được)
+    def get_tar_at_far(self, target_far=0.001):
+        y_true = np.asarray(self.y_true)
+        dissimilarity = 1 - np.asarray(self.y_similarity)
+
+        fpr, tpr, thresholds = roc_curve(
+            y_true,
+            -dissimilarity,
+            pos_label=0
+        )
+
+        valid_indices = np.where(fpr <= target_far)[0]
+
+        if len(valid_indices) == 0:
+            return np.nan, np.nan
+
+        best_idx = valid_indices[np.argmax(tpr[valid_indices])]
+
+        tar = tpr[best_idx]
+        threshold = -thresholds[best_idx]
+
+        return tar, threshold
     
