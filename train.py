@@ -57,6 +57,7 @@ def train(epoch: int, end_epoch: int, model, pair_type, loader, criterion, optim
                 positive_imgs, negative_imgs = positive_imgs.to(device, non_blocking=True), negative_imgs.to(device, non_blocking=True)
                 embs1, embs2, embs3 = model(x1=anchor_imgs, x2=positive_imgs, x3=negative_imgs)
                 loss = criterion(embs1=embs1, embs2=embs2, embs3=embs3)
+                metrics.update(loss=loss, embs1=embs1, embs2=embs2, embs3=embs3)
             case _:
                 raise ValueError(
                     f"Invalid pair_type: {pair_type}. Expected 1 or 2."
@@ -85,6 +86,7 @@ def validate(epoch, end_epoch, model, pair_type, loader, criterion, device):
                     positive_imgs, negative_imgs = positive_imgs.to(device, non_blocking=True), negative_imgs.to(device, non_blocking=True)
                     embs1, embs2, embs3 = model(x1=anchor_imgs, x2=positive_imgs, x3=negative_imgs)
                     loss = criterion(embs1=embs1, embs2=embs2, embs3=embs3)
+                    metrics.update(loss=loss, embs1=embs1, embs2=embs2, embs3=embs3)
                 case _:
                     raise ValueError(
                     f"Invalid pair_type: {pair_type}. Expected 1 or 2.")
@@ -264,10 +266,8 @@ def main():
         if save_metrics:
             Saving_Metric3(epoch=epoch, 
                            path=metrics_path,
-                           metrics={
-                               **train_metric_values,
-                               **val_metric_values
-                            }
+                           **train_metric_values,
+                           **val_metric_values
                         )
         if epochs_no_improve >= patience and early_stopping == True:
             print("Early stopping triggered at epoch {0}".format(epoch))

@@ -71,6 +71,20 @@ class MetricCal():
                 self.y_similarity.extend(
                     similarity.detach().cpu().tolist()
                 )
+            case 2:
+                postive_similarity = F.cosine_similarity(embs1, embs2, dim=1)
+
+                negative_similarity = F.cosine_similarity(embs1, embs3, dim=1)
+
+                self.y_true.extend([0] * batch_size) #Label positive là 0
+                self.y_true.extend([1] * batch_size) #Label negative là 1
+
+                self.y_similarity.extend(
+                    (1 - postive_similarity).detach().cpu().tolist()
+                )
+                self.y_similarity.extend(
+                    (1 - negative_similarity).detach().cpu().tolist()
+                )
             case _:
                 raise ValueError(
                     f"Invalid pair_type: {self.pair_type}. Expected 1 or 2."
