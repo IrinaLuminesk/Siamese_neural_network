@@ -169,7 +169,8 @@ class MetricCal():
     # TAR @ FAR = 0.01%
     # KQ: 75% (Nếu có 100 người thật xác thực thì hệ thống cho 75 người qua, 25 người không qua được)
     # (Nếu có 10000 người giả xác thực thì hệ thống chỉ cho 1 người qua được)
-    def get_tar_at_far(self, target_far=0.001):
+    # (Lưu ý khi sử dụng: Nhớ chọn target_far phù hợp dựa vào số lượng negative pairs)
+    def get_tar_at_far(self, target_far=0.001): #target_far chưa đổi thành phần trăm 0.01 => 1%
         y_true = np.asarray(self.y_true)
         dissimilarity = 1 - np.asarray(self.y_similarity)
 

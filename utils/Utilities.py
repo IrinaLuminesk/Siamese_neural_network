@@ -170,6 +170,27 @@ def Saving_Metric2(epoch,
     metrics_df = pd.concat([metrics_df, pd.DataFrame([new_row])], ignore_index=True)
     metrics_df.to_csv(path, index=False)
 
+#Giảm số lượng parameters cần khai báo
+def Saving_Metric3(epoch, path, **metrics):
+    Create_Folder(path=path)
+
+    if os.path.exists(path):
+        metrics_df = pd.read_csv(path)
+    else:
+        metrics_df = pd.DataFrame()
+
+    new_row = {
+        'epoch': epoch,
+        **metrics
+    }
+
+    metrics_df = pd.concat(
+        [metrics_df, pd.DataFrame([new_row])],
+        ignore_index=True
+    )
+
+    metrics_df.to_csv(path, index=False)
+
 def Loading_Checkpoint(path, model, optimizer, scheduler, device):
     checkpoint = torch.load(path, map_location=device)
 
@@ -218,3 +239,15 @@ def get_num_workers(transform_heavy=True):
     workers = min(workers, cpu_cores - 1)  # never use ALL CPU cores
 
     return workers
+
+
+def get_valid_far_targets(num_negative_pairs, far_targets=[0.01, 0.001, 0.0001, 0.00001], min_false_accepts=10):
+    valid_targets = []
+
+    for far in far_targets:
+        expected_false_accepts = num_negative_pairs * far
+
+        if expected_false_accepts >= min_false_accepts:
+            valid_targets.append(far)
+
+    return valid_targets

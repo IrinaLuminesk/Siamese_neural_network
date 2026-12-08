@@ -8,7 +8,7 @@ from model_builder.baseline_model import Model
 from dataset_helper.DatasetLoader import DatasetLoader
 from loss_helper.LossFunction import LossFunction
 from utils.MetricCal import MetricCal
-from utils.Utilities import Get_Min_EER, Loading_Checkpoint, Saving_Best, Saving_Checkpoint, Saving_Metric2, YAML_Reader
+from utils.Utilities import Get_Min_EER, Loading_Checkpoint, Saving_Best, Saving_Checkpoint, Saving_Metric2, Saving_Metric3, YAML_Reader, get_valid_far_targets
 
 import torch
 import torch.optim as optim
@@ -90,6 +90,13 @@ def validate(epoch, end_epoch, model, pair_type, loader, criterion, device):
                     f"Invalid pair_type: {pair_type}. Expected 1 or 2.")
     return metrics
 
+def get_negative_pair_number(sample, pair_type):
+    match(pair_type):
+        case 1: #Contrastive Loss
+            return sample / 2
+        case 2:
+            return sample
+
 def main():
     config = parse_args()
 
@@ -107,6 +114,7 @@ def main():
 
     #Training parameters
     img_size = config["TRAIN"]["DATA"]["IMAGE_SIZE"]
+    pair_type = int(config["TRAIN"]["DATA"]["PAIR_TYPE"])
     enabled_transform = config["TRAIN"]["TRANSFORM"]
     begin_epoch = config["TRAIN"]["TRAIN_PARA"]["BEGIN_EPOCH"] 
     end_epoch = config["TRAIN"]["TRAIN_PARA"]["END_EPOCH"]
@@ -127,7 +135,7 @@ def main():
     checkpoint_path = config["TRAIN"]["OPTIONAL"]["CHECKPOINT_PATH"]
     best_path = config["TRAIN"]["OPTIONAL"]["BEST_PATH"]
     metrics_path = config["TRAIN"]["OPTIONAL"]["METRICS_PATH"]
-    
+    tar_at_fars = config["TRAIN"]["OPTIONAL"]["TAR_AT_FAR"] #Danh sách các 
     set_seed()
     
 
@@ -135,7 +143,7 @@ def main():
     
     train_data = DatasetLoader(
         path=train_path,
-        pair_type=1,
+        pair_type=pair_type,
         batch_size=batch_size,
         number_of_sample=train_sample,
         std=std,
@@ -143,10 +151,10 @@ def main():
         img_size=img_size,
         enable_transform=enabled_transform)
     training_loader = train_data.dataset_loader("train")
-    
+    train_negative_pair = get_negative_pair_number(train_sample, pair_type)
     val_data = DatasetLoader(
         path=val_path,
-        pair_type=1,
+        pair_type=pair_type,
         batch_size=batch_size,
         number_of_sample=val_sample,
         std=std,
@@ -154,11 +162,11 @@ def main():
         img_size=img_size,
         enable_transform=False)
     val_loader = val_data.dataset_loader("val")
+    val_negative_pair = get_negative_pair_number(val_sample, pair_type)
+    model = Model(model_type=model_type, pair_type=pair_type, embedding_dim=embedding_dim).to(device)
 
-    model = Model(model_type=1, pair_type=1, embedding_dim=embedding_dim).to(device)
-
-    val_criterion = LossFunction(pair_type=1, margin=1)
-    train_criterion = LossFunction(pair_type=1, margin=1)
+    val_criterion = LossFunction(pair_type=pair_type, margin=1)
+    train_criterion = LossFunction(pair_type=pair_type, margin=1)
     optimizer = optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-2)
 
 
@@ -181,7 +189,7 @@ def main():
         train_metrics = train(epoch, 
                                 end_epoch,
                                 model=model,
-                                pair_type=1, 
+                                pair_type=pair_type, 
                                 loader=training_loader, 
                                 criterion=train_criterion, 
                                 optimizer=optimizer, 
@@ -189,24 +197,44 @@ def main():
         train_data.regenerate_pairs()
         train_EER, train_EER_threshold = train_metrics.get_threshold()
         train_loss = train_metrics.avg_loss
-        t_tar_1, t_tar_1_threshold = train_metrics.get_tar_at_far(0.01)
-        t_tar_01, t_tar_01_threshold = train_metrics.get_tar_at_far(0.001)
-        t_tar_001, t_tar_001_threshold = train_metrics.get_tar_at_far(0.0001)
+        train_far_threshold = get_valid_far_targets(num_negative_pairs=train_negative_pair, far_targets=tar_at_fars)
+        train_tar_metrics = {}
+        for far in train_far_threshold:
+            tar, threshold = train_metrics.get_tar_at_far(far)
+            far_name = f"{far * 100:g}"
+            train_tar_metrics[f"t_tar_{far_name}"] = tar
+            train_tar_metrics[f"t_tar_{far_name}_threshold"] = threshold
+        train_metric_values = {
+            "train_EER": train_EER,
+            "train_EER_threshold": train_EER_threshold,
+            "train_loss": train_loss,
+            **train_tar_metrics
+        }
         scheduler.step()
         print()
         
         val_metrics = validate(epoch, 
                                end_epoch, 
                                model=model, 
-                               pair_type=1, 
+                               pair_type=pair_type, 
                                loader=val_loader, 
                                criterion=val_criterion, 
                                device=device)
         val_EER, val_EER_threshold = val_metrics.get_threshold()
         val_loss = val_metrics.avg_loss
-        v_tar_1, v_tar_1_threshold = train_metrics.get_tar_at_far(0.01)
-        v_tar_01, v_tar_01_threshold = train_metrics.get_tar_at_far(0.001)
-        v_tar_001, v_tar_001_threshold = train_metrics.get_tar_at_far(0.0001)
+        val_far_threshold = get_valid_far_targets(num_negative_pairs=val_negative_pair, far_targets=tar_at_fars)
+        val_tar_metrics = {}
+        for far in val_far_threshold:
+            tar, threshold = train_metrics.get_tar_at_far(far)
+            far_name = f"{far * 100:g}"
+            val_tar_metrics[f"v_tar_{far_name}"] = tar
+            val_tar_metrics[f"v_tar_{far_name}_threshold"] = threshold
+        val_metric_values = {
+            "val_EER": val_EER,
+            "val_EER_threshold": val_EER_threshold,
+            "val_loss": val_loss,
+            **val_tar_metrics
+        }
         print()
 
         if save_checkpoint == True:
@@ -234,42 +262,12 @@ def main():
         else:
             epochs_no_improve += 1
         if save_metrics:
-            Saving_Metric2(epoch=epoch, 
-                           train_loss=train_loss,
-                           train_EER=train_EER,
-                           train_EER_threshold=train_EER_threshold,
-                           train_ROC_AUC=train_metrics.ROC_AUC,
-                           train_acc=train_metrics.Accuracy_score,
-                           train_prec=train_metrics.Precision_score,
-                           train_rec=train_metrics.Recall_score,
-                           train_f1=train_metrics.F1_score,
-                           train_FAR=train_metrics.FAR,
-                           train_FRR= train_metrics.FRR,
-                           train_TAR= train_metrics.TAR,
-                           t_tar_1= t_tar_1,
-                           t_tar_1_threshold= t_tar_1_threshold,
-                           t_tar_01= t_tar_01,
-                           t_tar_01_threshold= t_tar_01_threshold,
-                           t_tar_001= t_tar_001,
-                           t_tar_001_threshold= t_tar_001_threshold,
-                           val_loss=val_loss,
-                           val_EER=val_EER,
-                           val_EER_threshold=val_EER_threshold,
-                           val_ROC_AUC=val_metrics.ROC_AUC,
-                           val_acc=val_metrics.Accuracy_score,
-                           val_prec=val_metrics.Precision_score,
-                           val_rec=val_metrics.Recall_score,
-                           val_f1=val_metrics.F1_score,
-                           val_FAR=val_metrics.FAR,
-                           val_FRR= val_metrics.FRR,
-                           val_TAR= val_metrics.TAR,
-                           v_tar_1= v_tar_1,
-                           v_tar_1_threshold= v_tar_1_threshold,
-                           v_tar_01= v_tar_01,
-                           v_tar_01_threshold= v_tar_01_threshold,
-                           v_tar_001= v_tar_001,
-                           v_tar_001_threshold= v_tar_001_threshold,
-                           path=metrics_path
+            Saving_Metric3(epoch=epoch, 
+                           path=metrics_path,
+                           metrics={
+                               **train_metric_values,
+                               **val_metric_values
+                            }
                         )
         if epochs_no_improve >= patience and early_stopping == True:
             print("Early stopping triggered at epoch {0}".format(epoch))
