@@ -8,6 +8,7 @@ from model_builder.baseline_model import Model
 from dataset_helper.DatasetLoader import DatasetLoader
 from loss_helper.LossFunction import LossFunction
 from utils.MetricCal import MetricCal
+from utils.MetricCal2 import MetricCal2
 from utils.Utilities import Get_Min_EER, Loading_Checkpoint, Saving_Best, Saving_Checkpoint, Saving_Metric2, Saving_Metric3, YAML_Reader, get_valid_far_targets
 
 import torch
@@ -39,7 +40,7 @@ def set_seed(seed=42):
 
 def train(epoch: int, end_epoch: int, model, pair_type, loader, criterion, optimizer, device):
     model.train()
-    metrics = MetricCal(device=device, pair_type=pair_type)
+    metrics = MetricCal2(device=device, pair_type=pair_type, similar_type=2)
     for batch in tqdm(loader, total=len(loader), desc="Training epoch [{0}/{1}]".
                                 format(epoch, end_epoch)):
         optimizer.zero_grad()
@@ -68,7 +69,7 @@ def train(epoch: int, end_epoch: int, model, pair_type, loader, criterion, optim
 
 def validate(epoch, end_epoch, model, pair_type, loader, criterion, device):
     model.eval()
-    metrics = MetricCal(device=device, pair_type=pair_type)
+    metrics = MetricCal2(device=device, pair_type=pair_type, similar_type=2)
     with torch.no_grad():
         for batch in tqdm(loader, total=len(loader), desc="Validating epoch [{0}/{1}]".
                                 format(epoch, end_epoch)):
@@ -167,8 +168,12 @@ def main():
     val_negative_pair = get_negative_pair_number(val_sample, pair_type)
     model = Model(model_type=model_type, pair_type=pair_type, embedding_dim=embedding_dim).to(device)
 
-    val_criterion = LossFunction(pair_type=pair_type, margin=1)
-    train_criterion = LossFunction(pair_type=pair_type, margin=1)
+    val_criterion = LossFunction(pair_type=pair_type, margin=1, similar_type=2)
+    train_criterion = LossFunction(pair_type=pair_type, margin=1, similar_type=2)
+    if pair_type == 1:
+        print("Training using Contrastive Loss")
+    else:
+        print("Training using Triplet Loss")
     optimizer = optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-2)
 
 

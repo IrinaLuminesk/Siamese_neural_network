@@ -6,9 +6,10 @@ import torch.nn.functional as F
 # CosFace
 # SphereFace
 class LossFunction(nn.Module):
-    def __init__(self, pair_type, margin) -> None:
+    def __init__(self, pair_type, similar_type, margin) -> None:
         super(LossFunction, self).__init__()
         self.pair_type = pair_type
+        self.similar_type = similar_type
         self.margin = margin
 
     def forward(self, embs1, embs2, embs3=None, labels=None):
@@ -25,26 +26,63 @@ class LossFunction(nn.Module):
         """
         Computes Contrastive Loss
         """
-        dist = F.pairwise_distance(embs1, embs2)
+        labels = labels.float()
 
-        loss = (1 - labels) * torch.pow(dist, 2) \
-            + (labels) * torch.pow(torch.clamp(self.margin - dist, min=0.0), 2)
-        loss = torch.mean(loss)
+        match self.similar_type:
 
-        return loss
+            case 1:  # Euclidean
+                distance = F.pairwise_distance(
+                    embs1, embs2, p=2
+                )
+
+            case 2:  # Cosine
+                similarity = F.cosine_similarity(
+                    embs1, embs2, dim=1
+                )
+                distance = 1 - similarity
+
+            case _:
+                raise ValueError("Invalid similar_type")
+
+        positive_loss = (1 - labels) * distance.pow(2)
+
+        negative_loss = labels * F.relu(
+            self.margin - distance
+        ).pow(2)
+
+        return 0.5 * (positive_loss + negative_loss).mean()
     
     def Triplet_Loss(self, embs1, embs2, embs3):
         """
         Computes Triplet Loss
         """
-        pos_dist = F.pairwise_distance(embs1, embs2)
-        neg_dist = F.pairwise_distance(embs1, embs3)
+        match self.similar_type:
+            case 1:  # Euclidean
+                pos_dist = F.pairwise_distance(
+                    embs1, embs2, p=2
+                )
 
-        loss = torch.clamp(
-            pos_dist - neg_dist + self.margin,
-            min=0.0
+                neg_dist = F.pairwise_distance(
+                    embs1, embs3, p=2
+                )
+
+            case 2:  # Cosine
+                pos_similarity = F.cosine_similarity(
+                    embs1, embs2, dim=1
+                )
+
+                neg_similarity = F.cosine_similarity(
+                    embs1, embs3, dim=1
+                )
+
+                pos_dist = 1 - pos_similarity
+                neg_dist = 1 - neg_similarity
+
+            case _:
+                raise ValueError("Invalid similar_type")
+
+        loss = F.relu(
+            pos_dist - neg_dist + self.margin
         )
-        loss = loss.mean()
 
-
-        return loss
+        return loss.mean()

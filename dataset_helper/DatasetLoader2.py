@@ -1,0 +1,1 @@
+#Dùng cho ArcFace, CosFace, SphereFace,.... Các hàm mất mát không dùng pair để train
