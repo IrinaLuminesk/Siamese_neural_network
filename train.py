@@ -38,9 +38,9 @@ def set_seed(seed=42):
     # torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-def train(epoch: int, end_epoch: int, model, pair_type, loader, criterion, optimizer, device):
+def train(epoch: int, end_epoch: int, model, pair_type, similar_type, loader, criterion, optimizer, device):
     model.train()
-    metrics = MetricCal2(device=device, pair_type=pair_type, similar_type=2)
+    metrics = MetricCal2(device=device, pair_type=pair_type, similar_type=similar_type)
     for batch in tqdm(loader, total=len(loader), desc="Training epoch [{0}/{1}]".
                                 format(epoch, end_epoch)):
         optimizer.zero_grad()
@@ -67,9 +67,9 @@ def train(epoch: int, end_epoch: int, model, pair_type, loader, criterion, optim
         optimizer.step()
     return metrics
 
-def validate(epoch, end_epoch, model, pair_type, loader, criterion, device):
+def validate(epoch, end_epoch, model, pair_type, similar_type, loader, criterion, device):
     model.eval()
-    metrics = MetricCal2(device=device, pair_type=pair_type, similar_type=2)
+    metrics = MetricCal2(device=device, pair_type=pair_type, similar_type=similar_type)
     with torch.no_grad():
         for batch in tqdm(loader, total=len(loader), desc="Validating epoch [{0}/{1}]".
                                 format(epoch, end_epoch)):
@@ -118,6 +118,7 @@ def main():
     #Training parameters
     img_size = config["TRAIN"]["DATA"]["IMAGE_SIZE"]
     pair_type = int(config["TRAIN"]["DATA"]["PAIR_TYPE"])
+    similar_type = int(config["TRAIN"]["DATA"]["SIMILAR_TYPE"])
     enabled_transform = config["TRAIN"]["TRANSFORM"]
     begin_epoch = config["TRAIN"]["TRAIN_PARA"]["BEGIN_EPOCH"] 
     end_epoch = config["TRAIN"]["TRAIN_PARA"]["END_EPOCH"]
@@ -138,7 +139,7 @@ def main():
     checkpoint_path = config["TRAIN"]["OPTIONAL"]["CHECKPOINT_PATH"]
     best_path = config["TRAIN"]["OPTIONAL"]["BEST_PATH"]
     metrics_path = config["TRAIN"]["OPTIONAL"]["METRICS_PATH"]
-    tar_at_fars = config["TRAIN"]["OPTIONAL"]["TAR_AT_FAR"] #Danh sách các 
+    tar_at_fars = config["TRAIN"]["OPTIONAL"]["TAR_AT_FAR"] #Danh sách các chỉ số FAR
     set_seed()
     
 
@@ -168,8 +169,8 @@ def main():
     val_negative_pair = get_negative_pair_number(val_sample, pair_type)
     model = Model(model_type=model_type, pair_type=pair_type, embedding_dim=embedding_dim).to(device)
 
-    val_criterion = LossFunction(pair_type=pair_type, margin=1, similar_type=2)
-    train_criterion = LossFunction(pair_type=pair_type, margin=1, similar_type=2)
+    val_criterion = LossFunction(pair_type=pair_type, margin=1, similar_type=similar_type)
+    train_criterion = LossFunction(pair_type=pair_type, margin=1, similar_type=similar_type)
     if pair_type == 1:
         print("Training using Contrastive Loss")
     else:
@@ -197,6 +198,7 @@ def main():
                                 end_epoch,
                                 model=model,
                                 pair_type=pair_type, 
+                                similar_type=similar_type,
                                 loader=training_loader, 
                                 criterion=train_criterion, 
                                 optimizer=optimizer, 
@@ -224,6 +226,7 @@ def main():
                                end_epoch, 
                                model=model, 
                                pair_type=pair_type, 
+                               similar_type=similar_type,
                                loader=val_loader, 
                                criterion=val_criterion, 
                                device=device)

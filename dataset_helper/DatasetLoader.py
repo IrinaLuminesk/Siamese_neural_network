@@ -214,7 +214,7 @@ class DatasetLoader():
                 self.training_dataset,
                 batch_size=self.batch_size,
                 shuffle=True,
-                num_workers=0,          # START HERE
+                num_workers=2,          # START HERE
                 pin_memory=True,
                 persistent_workers=False, #Chỉnh cái này thành False để tránh hết Ram
                 prefetch_factor=2
@@ -235,7 +235,7 @@ class DatasetLoader():
                 self.val_dataset,
                 batch_size=self.batch_size,
                 shuffle=False,
-                num_workers=0,
+                num_workers=2,
                 pin_memory=True,
                 persistent_workers=False #Chỉnh cái này thành False để tránh hết Ram
             )

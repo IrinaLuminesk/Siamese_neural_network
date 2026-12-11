@@ -5,6 +5,7 @@ import torch.nn.functional as F
 import numpy as np
 
 from sklearn.metrics import (
+    euclidean_distances,
     roc_auc_score,
     accuracy_score,
     recall_score,
@@ -42,6 +43,7 @@ class MetricCal2():
             1, device=self.device
         )
 
+    #Khoảng cách d của Contrastive loss và triplet loss có thể sử dụng cosine hoặc eucliden
     @torch.no_grad()
     def calculate_distance(self, embs1, embs2):
 
