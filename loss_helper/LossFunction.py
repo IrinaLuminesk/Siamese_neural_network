@@ -2,9 +2,6 @@ import torch
 
 import torch.nn as nn
 import torch.nn.functional as F
-# ArcFace
-# CosFace
-# SphereFace
 class LossFunction(nn.Module):
     def __init__(self, pair_type, similar_type, margin) -> None:
         super(LossFunction, self).__init__()

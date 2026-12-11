@@ -102,7 +102,7 @@ def get_negative_pair_number(sample, pair_type):
 
 def main():
     config = parse_args()
-
+    set_seed()
 
     #Data parameters
     # root_path = config["DATASET"]["ROOT_FOLDER"]
@@ -119,6 +119,7 @@ def main():
     img_size = config["TRAIN"]["DATA"]["IMAGE_SIZE"]
     pair_type = int(config["TRAIN"]["DATA"]["PAIR_TYPE"])
     similar_type = int(config["TRAIN"]["DATA"]["SIMILAR_TYPE"])
+    margin = float(config["TRAIN"]["DATA"]["MARGIN"])
     enabled_transform = config["TRAIN"]["TRANSFORM"]
     begin_epoch = config["TRAIN"]["TRAIN_PARA"]["BEGIN_EPOCH"] 
     end_epoch = config["TRAIN"]["TRAIN_PARA"]["END_EPOCH"]
@@ -140,7 +141,6 @@ def main():
     best_path = config["TRAIN"]["OPTIONAL"]["BEST_PATH"]
     metrics_path = config["TRAIN"]["OPTIONAL"]["METRICS_PATH"]
     tar_at_fars = config["TRAIN"]["OPTIONAL"]["TAR_AT_FAR"] #Danh sách các chỉ số FAR
-    set_seed()
     
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -169,8 +169,8 @@ def main():
     val_negative_pair = get_negative_pair_number(val_sample, pair_type)
     model = Model(model_type=model_type, pair_type=pair_type, embedding_dim=embedding_dim).to(device)
 
-    val_criterion = LossFunction(pair_type=pair_type, margin=1, similar_type=similar_type)
-    train_criterion = LossFunction(pair_type=pair_type, margin=1, similar_type=similar_type)
+    val_criterion = LossFunction(pair_type=pair_type, margin=margin, similar_type=similar_type)
+    train_criterion = LossFunction(pair_type=pair_type, margin=margin, similar_type=similar_type)
     if pair_type == 1:
         print("Training using Contrastive Loss")
     else:
@@ -214,9 +214,14 @@ def main():
             train_tar_metrics[f"t_tar_{far_name}"] = tar
             train_tar_metrics[f"t_tar_{far_name}_threshold"] = threshold
         train_metric_values = {
+            "train_loss": train_loss,
             "train_EER": train_EER,
             "train_EER_threshold": train_EER_threshold,
-            "train_loss": train_loss,
+            "train_acc": train_metrics.Accuracy_score,
+            "train_pre": train_metrics.Precision_score,
+            "train_rec": train_metrics.Recall_score,
+            "train_f1": train_metrics.F1_score,
+            "train_ROC_AUC": train_metrics.ROC_AUC,
             **train_tar_metrics
         }
         scheduler.step()
@@ -235,14 +240,19 @@ def main():
         val_far_threshold = get_valid_far_targets(num_negative_pairs=val_negative_pair, far_targets=tar_at_fars)
         val_tar_metrics = {}
         for far in val_far_threshold:
-            tar, threshold = train_metrics.get_tar_at_far(far)
+            tar, threshold = val_metrics.get_tar_at_far(far)
             far_name = f"{far * 100:g}"
             val_tar_metrics[f"v_tar_{far_name}"] = tar
             val_tar_metrics[f"v_tar_{far_name}_threshold"] = threshold
         val_metric_values = {
+            "val_loss": val_loss,
             "val_EER": val_EER,
             "val_EER_threshold": val_EER_threshold,
-            "val_loss": val_loss,
+            "val_acc": val_metrics.Accuracy_score,
+            "val_pre": val_metrics.Precision_score,
+            "val_rec": val_metrics.Recall_score,
+            "val_f1": val_metrics.F1_score,
+            "val_ROC_AUC": val_metrics.ROC_AUC,
             **val_tar_metrics
         }
         print()

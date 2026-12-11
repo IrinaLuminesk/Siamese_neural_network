@@ -5,7 +5,6 @@ import torch.nn.functional as F
 import numpy as np
 
 from sklearn.metrics import (
-    euclidean_distances,
     roc_auc_score,
     accuracy_score,
     recall_score,

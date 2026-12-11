@@ -129,11 +129,26 @@ class Model(nn.Module):
     def forward(self, x1, x2, x3=None):
         match self.pair_type:
             case 1:
-                x1 = self.forward_once(x1)
-                x2 = self.forward_once(x2)
+                # x1 = self.forward_once(x1)
+                # x2 = self.forward_once(x2)
+                #Chỉnh lại phần này do BatchNorm L2 sẽ cập nhật thông số
+                batch_size = x1.size(0)
+
+                combined = torch.cat([x1, x2], dim=0)
+                embeddings = self.forward_once(combined)
+                
+                x1, x2 = embeddings.split(batch_size, dim=0)
                 return x1, x2
             case 2:
-                x1 = self.forward_once(x1)
-                x2 = self.forward_once(x2)
-                x3 = self.forward_once(x3)
+                # x1 = self.forward_once(x1)
+                # x2 = self.forward_once(x2)
+                # x3 = self.forward_once(x3)
+                #Chỉnh lại phần này do BatchNorm L2 sẽ cập nhật thông số
+                batch_size = x1.size(0)
+
+                combined = torch.cat([x1, x2, x3], dim=0)
+                embeddings = self.forward_once(combined)
+                
+                x1, x2, x3 = embeddings.split(batch_size, dim=0)
+
                 return x1, x2, x3
