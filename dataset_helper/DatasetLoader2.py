@@ -91,16 +91,16 @@ class DatasetLoader():
 
 
     def dataset_loader(self):
-        train_data = ImageFolder(
+        self.train_data = ImageFolder(
             img_root=self.path, 
             enable_transform=self.enable_transform, 
             img_size=self.img_size, 
             mean=self.mean,
             std=self.std
         )
-        print("Total train image: {0} images".format(train_data.__len__()))
+        print("Total train image: {0} images, {1} classes".format(self.train_data.__len__(), len(self.train_data.class_to_idx)))
         loader = DataLoader(
-            train_data,
+            self.train_data,
             batch_size=self.batch_size,
             shuffle=True,
             num_workers=2,
@@ -109,4 +109,7 @@ class DatasetLoader():
             prefetch_factor=2
         )
         return loader
+    
+    def num_classes(self):
+        return len(self.train_data.class_to_idx)
         

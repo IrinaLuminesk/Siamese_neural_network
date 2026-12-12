@@ -9,13 +9,17 @@ from torchvision.models import resnet50, ResNet50_Weights,\
     inception_v3, Inception_V3_Weights
 import torch
 
+from model_builder.ArcFaceHead import ArcFaceHead
+
 class Model(nn.Module):
-    def __init__(self, model_type, head_type, embedding_dim = 512):
+    def __init__(self, model_type, head_type, embedding_dim = 512, num_classes=1000):
         super().__init__()
         self.model_type = model_type
         self.head_type = head_type
         self.embedding_dim = embedding_dim
+        self.num_classes = num_classes
         self.backbone, self.embedding_layer = self.build_model() 
+        self.head = self.build_head()
     def build_model(self):
         match self.model_type:
             case 1: #Resnet50
@@ -117,7 +121,19 @@ class Model(nn.Module):
             case _:
                 raise ValueError("Not valid model type")
         return backbone, embedding_layer
-    def forward_once(self, x):
+    
+    def build_head(self):
+        match self.head_type:
+            case 1: #Arcface
+                head = ArcFaceHead(
+                    embedding_dim=self.embedding_dim,
+                    num_classes=self.num_classes,
+                )
+                print("Training on ArcFaceHead")
+            case _:
+                raise ValueError("Not valid model type")
+        return head
+    def forward(self, x, labels=None):
         x = self.backbone(x)
         x = torch.flatten(x, 1)
         x = self.embedding_layer(x)
@@ -125,16 +141,8 @@ class Model(nn.Module):
         # L2 normalization
         x = F.normalize(x, p=2, dim=1)
 
+        if labels is not None:
+            logits = self.head(x, labels)
+            return logits, x
+
         return x
-    
-    def forward(self, x1, x2, x3=None):
-        match self.pair_type:
-            case 1:
-                x1 = self.forward_once(x1)
-                x2 = self.forward_once(x2)
-                return x1, x2
-            case 2:
-                x1 = self.forward_once(x1)
-                x2 = self.forward_once(x2)
-                x3 = self.forward_once(x3)
-                return x1, x2, x3

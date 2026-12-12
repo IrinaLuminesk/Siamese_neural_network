@@ -1,15 +1,12 @@
 import argparse
-from cProfile import label
-import os
 import random
 import numpy as np
 from tqdm import tqdm
 from model_builder.baseline_model import Model
 from dataset_helper.DatasetLoader import DatasetLoader
 from loss_helper.LossFunction import LossFunction
-from utils.MetricCal import MetricCal
 from utils.MetricCal2 import MetricCal2
-from utils.Utilities import Get_Min_EER, Loading_Checkpoint, Saving_Best, Saving_Checkpoint, Saving_Metric2, Saving_Metric3, YAML_Reader, get_valid_far_targets
+from utils.Utilities import Get_Min_EER, Loading_Checkpoint, Saving_Best, Saving_Checkpoint, Saving_Metric3, YAML_Reader, get_valid_far_targets
 
 import torch
 import torch.optim as optim

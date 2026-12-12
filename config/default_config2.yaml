@@ -1,0 +1,44 @@
+# GPUS: (0,1,2,3)
+# WORKERS: 4
+# PRINT_FREQ: 1
+
+DDP_TRAIN: FALSE
+
+DATASET:
+  # TRAIN_FOLDER: "/content/dataset2/train"
+  # TRAIN_SAMPLE: 14000
+  VAL_FOLDER: "/content/dataset2/val"
+  VAL_SAMPLE: 4000
+  TEST_FOLDER: "/content/dataset2/test"
+  TEST_SAMPLE: 2000
+
+TRAIN:
+  DATA:
+    # PAIR_TYPE: 2 #1 Contrastive Loss, 2 Triplet Loss
+    # SIMILAR_TYPE: 1 #1 Euclidean, 2 Cosine 
+    # MARGIN: 0.5
+    IMAGE_SIZE: [224, 224]
+    BATCH_SIZE: 64
+    SHUFFLE: True
+    MEAN: [0.43120514286797496, 0.37413502393428755, 0.33297660472094465]
+    STD: [0.27186620215090085, 0.24444873210333146, 0.2346710532862508]
+  TRAIN_PARA:
+    MODEL_TYPE: 1
+    HEAD_TYPE: 1
+    EMBEDDING_DIM: 512
+    BEGIN_EPOCH: 0
+    END_EPOCH: 20
+    LAST_EPOCH: 0
+    OPTIMIZER: "AdamW"
+    RESUME: False
+    EARLY_STOPPING: TRUE
+    PATIENCE: 10
+  OPTIONAL:
+    SAVE_CHECKPOINT: TRUE
+    CHECKPOINT_PATH: "./resume_model/checkpoint.pth"
+    SAVE_BEST: TRUE
+    BEST_PATH: "./best_model/best_checkpoint.pth"
+    SAVE_METRICS: TRUE
+    METRICS_PATH: "./metrics/metrics.csv"
+    TAR_AT_FAR: [0.01, 0.001, 0.0001, 0.00001]
+  TRANSFORM: TRUE
